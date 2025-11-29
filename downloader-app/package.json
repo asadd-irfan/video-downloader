@@ -1,0 +1,32 @@
+{
+  "name": "downloader-app",
+  "version": "1.0.0",
+  "main": "main.js",
+  "license": "ISC",
+  "scripts": {
+    "start": "electron .",
+    "clean": "rimraf dist",
+    "react-build": "npm run build --prefix ../app",
+    "dust": "npm run clean && npm run react-build && electron-builder --win",
+     "dist": "electron-builder --win"
+  },
+  "devDependencies": {
+    "electron": "^39.2.0",
+    "electron-builder": "^26.0.12",
+    "rimraf": "^6.1.0"
+  },
+  "build": {
+    "appId": "com.yourcompany.videodownloader",
+    "productName": "Video Downloader & Processor",
+    "win": {
+      "target": "nsis"
+    },
+    "files": [
+      "main.js",
+      "package.json",
+      "resources/**/*",
+      "../app/build/**/*"
+    ],
+    "asar": false
+  }
+}

@@ -1,0 +1,120 @@
+body {
+  background: linear-gradient(135deg, #e3f2fd, #f8f9fa);
+  font-family: "Segoe UI", Roboto, sans-serif;
+  margin: 0;
+  padding: 0;
+}
+
+.app-container {
+  max-width: 650px;
+  margin: 50px auto;
+  padding: 40px 50px;
+  background: white;
+  border-radius: 16px;
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.1);
+  transition: transform 0.2s ease-in-out;
+}
+
+.app-container:hover {
+  transform: translateY(-3px);
+}
+
+h2 {
+  text-align: center;
+  color: #2b3a67;
+  margin-bottom: 30px;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+}
+
+.form-section label {
+  display: block;
+  margin-top: 18px;
+  font-weight: 600;
+  color: #3c4858;
+}
+
+input[type="file"],
+select,
+input[type="number"] {
+  margin-top: 8px;
+  width: 100%;
+  padding: 10px;
+  border: 1px solid #cfd8dc;
+  border-radius: 8px;
+  font-size: 14px;
+  transition: all 0.2s ease-in-out;
+}
+
+input[type="file"]:hover,
+select:hover,
+input[type="number"]:hover {
+  border-color: #007bff;
+  box-shadow: 0 0 0 3px rgba(0, 123, 255, 0.1);
+}
+
+.inline-group {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 15px;
+}
+
+.inline-group label {
+  flex: 1;
+  font-weight: 600;
+}
+
+.inline-group input,
+.inline-group select {
+  flex: 1;
+  margin-left: 10px;
+}
+
+.start-btn {
+  margin-top: 30px;
+  width: 100%;
+}
+
+.start-btn button {
+  width: 100%;
+  background: linear-gradient(90deg, #007bff, #0062cc);
+  color: white;
+  border: none;
+  padding: 12px;
+  font-size: 16px;
+  border-radius: 8px;
+  cursor: pointer;
+  font-weight: 600;
+  transition: all 0.2s;
+}
+
+.start-btn button:hover:not(:disabled) {
+  background: linear-gradient(90deg, #0062cc, #004085);
+  transform: scale(1.02);
+}
+
+.start-btn button:disabled {
+  background: #b0b0b0;
+  cursor: not-allowed;
+}
+
+.progress-section {
+  margin-top: 35px;
+}
+
+.progress-section h4 {
+  color: #2c3e50;
+  border-bottom: 2px solid #007bff;
+  padding-bottom: 5px;
+  margin-bottom: 10px;
+}
+
+.progress-box {
+  background: #f1f4f8;
+  border-radius: 8px;
+  padding: 12px;
+  max-height: 250px;
+  overflow-y: auto;
+  box-shadow: inset 0 0 5px rgba(0, 0, 0, 0.05);
+}

@@ -1,0 +1,25 @@
+
+
+
+# Node modules
+node_modules/
+app/node_modules/
+downloader-app/node_modules/
+
+# Build output
+app/build/
+downloader-app/dist/
+*.exe
+
+# Python cache
+__pycache__/
+
+# Logs
+*.log
+
+# OS files
+Thumbs.db
+.DS_Store
+
+# Environment files
+.env

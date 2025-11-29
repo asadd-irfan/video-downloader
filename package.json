@@ -1,0 +1,33 @@
+{
+  "name": "downloader",
+  "version": "1.0.0",
+  "description": "",
+  "license": "ISC",
+  "author": "",
+  "type": "commonjs",
+  "main": "index.js",
+  "bin": "index.js",
+  "scripts": {
+    "build": "pkg . --targets node18-win-x64 --output resources/node_service.exe",
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "pkg": {
+    "assets": [
+      "uploads/**/*",
+      "go_downloader.exe"
+    ],
+    "targets": [
+      "node18-win-x64"
+    ],
+    "outputPath": "dist"
+  },
+  "dependencies": {
+    "body-parser": "^2.2.0",
+    "cors": "^2.8.5",
+    "csv-parse": "^3.2.0",
+    "express": "^5.1.0",
+    "node-fetch": "^2.7.0",
+    "p-limit": "^2.3.0",
+    "ytdl-core": "^4.11.5"
+  }
+}
