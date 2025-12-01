@@ -67,7 +67,7 @@ func runYtdlp(url string) (string, error) {
         "-P", downloadDir, // Set output directory
         "-o", tmpName + ".%(ext)s", // Output template (it will create e.g. video_dl_123.mp4)
         "--force-overwrites",
-        "--recode-video", "mp4", // Convert to MP4 if necessary
+        "--recode-video", "mov", // Convert to MP4 if necessary
         url,
     )
 

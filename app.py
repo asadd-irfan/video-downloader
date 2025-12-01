@@ -1,136 +1,152 @@
-# app.py: FINAL ROBUST VERSION with CORRECT DOWNLOADS PATH
-from flask import Flask, request, jsonify, send_file
-import subprocess, os, tempfile, requests, shutil
-from urllib.parse import urlparse
+# app.py — SIMPLE WORKING LOGO + TEXT + FULL DEBUG LOGS
+
+from flask import Flask, request, jsonify
+import subprocess, os
+import sys
 from pathlib import Path
 
 app = Flask(__name__)
 
 FFMPEG_PATH = Path("resources") / "bin" / "ffmpeg.exe"
-# Function to safely fetch remote logo (unchanged)
-def fetch_remote(url):
-    r = requests.get(url, stream=True, timeout=30)
-    if r.status_code != 200:
-        return None
-    fn = os.path.join(tempfile.gettempdir(), os.path.basename(urlparse(url).path) or "logo.png")
-    with open(fn, "wb") as f:
-        shutil.copyfileobj(r.raw, f)
-    return fn
+
+
+def get_bundled_path():
+    if getattr(sys, 'frozen', False):
+        return Path(sys._MEIPASS)
+    return Path(__file__).parent
 
 @app.route("/process", methods=["POST"])
 def process():
     j = request.get_json()
-    input_path = j.get("input_path")
-    text = j.get("text", "")
-    logo_path = j.get("logo_path") # Parameter is still passed, but we ignore it below
-    position = j.get("position", "center-bottom")
-    overlay_height_pct = float(j.get("overlay_height_pct", 0.05))
+    print("[PAYLOAD RECEIVED for new request]:")
+    print(j, "\n")
 
-    if not input_path or not os.path.exists(input_path):
-        return jsonify({"error": "input file missing"}), 400
+    input_path = j["input_path"]
+    username   = j["text"]
+    logo_url  = j["logo_url"]
+    font_path  = j["font_path"]
 
-    # ------------------------------------------------------------------------
-    # 1. Resolve Logo Path (COMMENTED OUT/DISABLED)
-    # To disable logo addition, we force the path to None.
-    final_logo_path = None
-    logo_path_posix = None
-    
-    # if logo_path:
-    #     if logo_path.startswith("http"):
-    #         final_logo_path = fetch_remote(logo_path)
-    #     else:
-    #         final_logo_path = logo_path if os.path.exists(logo_path) else None
-    # ------------------------------------------------------------------------
-            
-    # 2. PATH HANDLING FIX: Set Output to Downloads/processed video/
-    
-    # 2a. Define the new output directory
-    downloads_dir = Path.home() / "Downloads" / "processed video"
-    
-    # 2b. Create the directory if it doesn't exist
-    downloads_dir.mkdir(parents=True, exist_ok=True)
+    # AUTO-FIX LOGO  PATHS FOR PACKAGED APP
 
-    # 2c. Define the full output path
-    out_filename = f"processed_{Path(input_path).name}"
-    out_path = downloads_dir / out_filename
-    
-    # 2d. Convert to FFmpeg-safe POSIX paths
-    input_path_posix = Path(input_path).as_posix()
-    # logo_path_posix is already None from the commented block above
-    out_path_posix = out_path.as_posix()
-    
-    # ------------------------------------------------------------------------
+    bundled_root = get_bundled_path()
+    bundled_logos = bundled_root / "uploads" / "logos"
 
-    # 3. Position Logic (unchanged)
-    if position == "center-bottom":
-        text_x = "(w-text_w)/2"
-        text_y = "h-(text_h*2)"
-        logo_x = "(w-overlay_w)/2" # Not used in text-only mode, but kept for clarity
-        logo_y = "h-overlay_h-10" # Not used in text-only mode, but kept for clarity
+    # Resolve logo
+    logo_path = Path(logo_url)
+
+    if not logo_path.exists():
+        logo_name = Path(logo_url).name
+        logo_path = bundled_logos / logo_name
+        print(f"[PROD MODE] Using bundled logo: {logo_path}")
     else:
-        text_x = "10"
-        text_y = "h-(text_h*2)"
-        logo_x = "10"
-        logo_y = "h-overlay_h-10"
+        print(f"[DEV MODE] Using local logo: {logo_path}")
 
-    # 4. Filter Construction (Text Only)
-    safe_text = text.replace("'", "\\\'")
-    fontsize_expr = f"h*{overlay_height_pct}"
-    
-    # Text filter chain (Output stream label removed as we are using -vf now)
-    drawtext_filter_vf = (
-        f"drawtext=text='{safe_text}':x={text_x}:y={text_y}:fontsize={fontsize_expr}"
-        f":fontcolor=white:box=1:boxcolor=black@0.5" 
+    if not logo_path.exists():
+        return jsonify({"error": f"Logo file not found: {logo_name}"}), 500
+
+    # Prepare output folder
+    output_dir = Path.home() / "Downloads" / "processed video"
+    output_dir.mkdir(exist_ok=True)
+
+  # for mp4
+  #  out_file = output_dir / ("processed_" + Path(input_path).name)
+    out_file = output_dir / ("processed_" + Path(input_path).stem + ".mov")
+
+    # font_posix = str(font_path).replace("\\", "/")
+    # fontfile_escaped = font_posix.replace(":", "\\:")
+
+    input_posix = Path(input_path).as_posix()
+    logo_posix  = str(logo_path).replace("\\", "/")
+
+    # Convert to POSIX for ffmpeg
+ #   font_posix = Path(font_path).as_posix().replace(":", r"\:")
+
+    print(f"[PATH] Input Video:  {input_posix}")
+    print(f"[PATH] Logo:         {logo_posix}")
+    #print(f"[PATH] Font:         {font_posix}")
+    print(f"[PATH] Output File:  {out_file.as_posix()}\n")
+
+    # Escape drawtext username
+    safe_text = username.replace(":", r"\:").replace("'", r"\'")
+
+    # SIMPLE FILTER
+    filter_complex = (
+        f"[1:v]scale=50:50[logo];"
+        f"[0:v][logo]overlay=30:main_h-80[tmp];"
+        f"[tmp]drawtext=text='{safe_text}':"
+        f"fontsize=34:fontcolor=white:"
+        f"x=95:y=main_h-78:"
+        f"box=1:boxcolor=black@0.55:boxborderw=16[outv]"
     )
-    
-    # 5. Build FFmpeg Command (Forces Text Only Logic)
-    # Since logo_path_posix is always None, it will always execute the 'else' block
-    if logo_path_posix:
-        # LOGO/COMPLEX FILTER LOGIC (DISABLED/SKIPPED)
-        # filter_complex = (
-        #     f"[0:v][1:v]overlay={logo_x}:{logo_y}[tmp];" 
-        #     f"[tmp]{drawtext_filter_chain}"              
-        # )
-        # cmd = [...]
-        pass # Do nothing, fall through to text-only mode
 
-    else:
-        # Text only case: Use -vf (simple filter)
-        cmd = [
-           "ffmpeg", "-y", 
+    # Build ffmpeg command
+    cmd = [
+       # "ffmpeg", "-y",
+        str(FFMPEG_PATH), "-y", 
+        "-i", input_posix,
+        "-i", logo_posix,
+        "-filter_complex", filter_complex,
+        "-map", "[outv]",
+        "-map", "0:a?",                     # keep original audio if exists
+        "-c:v", "libx264",                  # universal video codec
+        "-preset", "medium",                # good speed/quality
+        "-crf", "18",                       # excellent quality (18–23 is visually lossless)
+        "-pix_fmt", "yuv420p",              # required for maximum compatibility
+        "-movflags", "+faststart",          # allows playback while downloading (important for social)
+        "-c:a", "aac",                      # universal audio codec
+        "-b:a", "192k",                     # good audio quality
+        "-f", "mov",                        # force MOV container
+        out_file.as_posix()
+    ]
+    # for mp4
+       # cmd = [
+        #   "ffmpeg", "-y", 
         #    str(FFMPEG_PATH), "-y", 
-            "-i", f'"{input_path_posix}"', 
-            "-vf", drawtext_filter_vf, 
-            "-c:a", "copy",
-            f'"{out_path_posix}"'
-        ]
-    
-    # 6. Execute Command (unchanged)
+         #   "-i", f'"{input_path_posix}"', 
+         #   "-vf", drawtext_filter_vf, 
+         #   "-c:a", "copy",
+         #   f'"{out_path_posix}"'
+        # ]
+
+    print("[FFMPEG CMD]:")
+    print(" ".join(cmd), "\n")
+
+    # EXECUTE
     try:
-        full_command = " ".join(cmd)
-        print(f"[INFO] Running FFmpeg command: {full_command}")
-        
-        subprocess.check_output(full_command, stderr=subprocess.STDOUT, shell=True)
-        
-    except subprocess.CalledProcessError as e:
-        error_output = e.output.decode(errors="ignore")
-        print("========== FFMPEG ERROR ==========")
-        print(f"Command: {full_command}")
-        print(error_output)
-        print("==================================")
-        return jsonify({
-            "error": "ffmpeg failed", 
-            "cmd": full_command,
-            "output": error_output
-        }), 500
+        result = subprocess.run(
+            cmd,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+            timeout=90,
+            shell=False  # MUST be False when passing list args
+        )
 
-    return jsonify({"output_path": str(out_path)})
+        print("========== FFMPEG STDOUT ==========")
+        print(result.stdout)
+        print("===================================\n")
 
-# optional download endpoint (removed as files are saved directly to Downloads)
-# @app.route("/download/<name>")
-# def download(name):
-#     # ...
-#     pass 
+        print("========== FFMPEG STDERR ==========")
+        print(result.stderr)
+        print("===================================\n")
+
+        if result.returncode != 0:
+            print("[ERROR] FFmpeg failed!")
+            return jsonify({
+                "error": "ffmpeg failed",
+                "stdout": result.stdout,
+                "stderr": result.stderr,
+                "cmd": " ".join(cmd)
+            }), 500
+
+        print("[SUCCESS] Output saved:", out_file.as_posix(), "\n")
+
+        return jsonify({"output_path": out_file.as_posix()})
+
+    except Exception as e:
+        print("[EXCEPTION] Something crashed:", e)
+        return jsonify({"error": str(e)}), 500
+
 
 if __name__ == "__main__":
-    app.run(host="0.0.0.0", port=5001, debug=True)
+    app.run(port=5001, debug=True)

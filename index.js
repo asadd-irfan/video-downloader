@@ -9,6 +9,7 @@ const cors = require("cors");
 const bodyParser = require("body-parser");
 const { promisify } = require("util");
 const pLimit = require("p-limit");
+const { log } = require("console");
 const writeFile = promisify(fs.writeFile);
 
 
@@ -24,10 +25,12 @@ app.use(cors({
 const jobs = {};
 const CONCURRENCY = 3;
 // 🟢 NEW: Define base directory for local assets (logos and fonts)
-const ASSETS_BASE_DIR = path.join(__dirname, 'uploads');
+// const ASSETS_BASE_DIR = path.join(__dirname, 'uploads');
+const ASSETS_BASE_DIR = path.join(__dirname, 'downloader-app', 'resources', 'uploads');
 const LOGOS_DIR = path.join(ASSETS_BASE_DIR, 'logos');
 const FONTS_DIR = path.join(ASSETS_BASE_DIR, 'fonts');
 
+console.log({ASSETS_BASE_DIR,LOGOS_DIR})
 // 🟢 NEW: Set a default font file path
 // Assuming you have 'Montserrat-Regular.ttf' in the uploads/fonts directory based on your file structure.
 // Adjust this name if your font file is different.
@@ -59,6 +62,7 @@ if (sourceUrl.includes("twitter.com") || sourceUrl.includes("x.com"))
 
 function replaceLocalhostUrl(url) {
   if (typeof url !== "string") return url;
+ // return url;
   return url.replace(/^http:\/\/localhost:8000/, "http://127.0.0.1:8000");
 }
 
@@ -102,13 +106,14 @@ app.post("/start", async (req, res) => {
 
         // 🟢 NEW LOGIC: Determine logo name and construct local path
         const logoName = getLogoNameBySource(src);
-        let logo_path = null;
+        let logo_url = null;
         if (logoName) {
             const fullLogoPath = path.join(LOGOS_DIR, logoName);
             // Check if the logo file actually exists
             if (fs.existsSync(fullLogoPath)) {
-                logo_path = fullLogoPath;
+                logo_url = fullLogoPath;
             } else {
+              logo_url = fullLogoPath;
                 console.log(`[JOB ${jobId}] Logo file not found at: ${fullLogoPath}`);
             }
         }
@@ -121,7 +126,7 @@ app.post("/start", async (req, res) => {
         }
         console.log({
             input_path,  text: text || "",
-            logo_path: logo_path,  position: text_position,
+             logo_url: logo_url,  position: text_position,
             font_path: final_font_path, overlay_height_pct
           });
 
@@ -134,13 +139,13 @@ app.post("/start", async (req, res) => {
           body: JSON.stringify({
             input_path,
             text: text || "",
-            logo_path: logo_path, // you can implement logic to pick a logo served by PHP
+             logo_url: logo_url, // you can implement logic to pick a logo served by PHP
             position: text_position,
             font_path: final_font_path,
             overlay_height_pct
           })
         }).then(r => r.json());
-   
+
         
         if (procResp.error) throw new Error(procResp.error);
         console.log(`Row ${idx + 1}: AFTER Python processor -> ${procResp.output_path}`);
