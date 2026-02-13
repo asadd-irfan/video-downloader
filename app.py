@@ -70,13 +70,22 @@ def process():
     safe_text = username.replace(":", r"\:").replace("'", r"\'")
 
     # SIMPLE FILTER
+    # filter_complex = (
+    #     f"[1:v]scale=50:50[logo];"
+    #     f"[0:v][logo]overlay=30:main_h-80[tmp];"
+    #     f"[tmp]drawtext=text='{safe_text}':"
+    #     f"fontsize=34:fontcolor=white:"
+    #     f"x=95:y=main_h-78:"
+    #     f"box=1:boxcolor=black@0.55:boxborderw=16[outv]"
+    # )
+
     filter_complex = (
-        f"[1:v]scale=50:50[logo];"
-        f"[0:v][logo]overlay=30:main_h-80[tmp];"
+        "[1:v]scale=28:28[logo];"
+        "[0:v][logo]overlay=20:main_h-60[tmp];"
         f"[tmp]drawtext=text='{safe_text}':"
-        f"fontsize=34:fontcolor=white:"
-        f"x=95:y=main_h-78:"
-        f"box=1:boxcolor=black@0.55:boxborderw=16[outv]"
+        "fontsize=24:"
+        "fontcolor=white@0.9:" 
+        "x=22+22+10:y=main_h-58[outv]"
     )
 
     # Build ffmpeg command

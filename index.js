@@ -23,19 +23,19 @@ app.use(cors({
 }));
 
 const jobs = {};
-const CONCURRENCY = 3;
+const CONCURRENCY = 2;
 // 🟢 NEW: Define base directory for local assets (logos and fonts)
 // const ASSETS_BASE_DIR = path.join(__dirname, 'uploads');
 const ASSETS_BASE_DIR = path.join(__dirname, 'downloader-app', 'resources', 'uploads');
 const LOGOS_DIR = path.join(ASSETS_BASE_DIR, 'logos');
 const FONTS_DIR = path.join(ASSETS_BASE_DIR, 'fonts');
 
-console.log({ASSETS_BASE_DIR,LOGOS_DIR})
+console.log({ ASSETS_BASE_DIR, LOGOS_DIR })
 // 🟢 NEW: Set a default font file path
 // Assuming you have 'Montserrat-Regular.ttf' in the uploads/fonts directory based on your file structure.
 // Adjust this name if your font file is different.
 
- const DEFAULT_FONT_PATH = path.join(FONTS_DIR, "gilroy-medium.ttf");
+const DEFAULT_FONT_PATH = path.join(FONTS_DIR, "gilroy-medium.ttf");
 
 function getLogoNameBySource(sourceUrl) {
   if (!sourceUrl) return null;
@@ -49,12 +49,15 @@ function getLogoNameBySource(sourceUrl) {
   if (sourceUrl.includes("facebook.com"))
     return "facebook.png";
 
-  if (sourceUrl.includes("youtube.com"))
+  if (sourceUrl.includes("pinterest.com") || sourceUrl.includes("pin.it"))
+    return "pinterest.png";
+
+   if (sourceUrl.includes("youtube.com"))
     return "youtube.png";
 
   if (sourceUrl.includes("snapchat.com"))
     return "snapchat.png";
-if (sourceUrl.includes("twitter.com") || sourceUrl.includes("x.com"))
+  if (sourceUrl.includes("twitter.com") || sourceUrl.includes("x.com"))
     return "X.png";
 
   return null;
@@ -62,18 +65,19 @@ if (sourceUrl.includes("twitter.com") || sourceUrl.includes("x.com"))
 
 function replaceLocalhostUrl(url) {
   if (typeof url !== "string") return url;
- // return url;
+  // return url;
   return url.replace(/^http:\/\/localhost:8000/, "http://127.0.0.1:8000");
 }
 
 app.post("/start", async (req, res) => {
-  const { csv_url, text_position = "center-bottom", overlay_height_pct = 0.05,font_path = DEFAULT_FONT_PATH } = req.body;
+  const { csv_url, text_position = "center-bottom", overlay_height_pct = 0.05, font_path = DEFAULT_FONT_PATH } = req.body;
   if (!csv_url) return res.status(400).json({ error: "csv_url required" });
 
   const jobId = String(Date.now());
   jobs[jobId] = { items: [], done: false };
   console.log(`[JOB ${jobId}] Fetching CSV from ${csv_url}`);
-  let csv_updated = replaceLocalhostUrl(csv_url);
+  let csv_updated = csv_url;
+  // let csv_updated = replaceLocalhostUrl(csv_url);
 
   // fetch csv
   const r = await fetch(csv_updated);
@@ -85,6 +89,13 @@ app.post("/start", async (req, res) => {
   const tasks = records.map((row, idx) => {
     const [src, text] = row;
          
+    console.log({ src, idx });
+    if (!src.startsWith("http")) {
+      const msg = `Row ${idx + 1}: SKIPPED invalid URL -> ${src}`;
+      console.log(msg);
+      jobs[jobId].items.push(msg);
+      return;
+    }
     return limit(async () => {
       try {
         jobs[jobId].items.push(`Row ${idx + 1}: queued`);
@@ -93,7 +104,7 @@ app.post("/start", async (req, res) => {
 
         // call Go downloader
         const dlResp = await fetch("http://localhost:8081/download", {
-          
+
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ url: src })
@@ -108,45 +119,45 @@ app.post("/start", async (req, res) => {
         const logoName = getLogoNameBySource(src);
         let logo_url = null;
         if (logoName) {
-            const fullLogoPath = path.join(LOGOS_DIR, logoName);
-            // Check if the logo file actually exists
-            if (fs.existsSync(fullLogoPath)) {
-                logo_url = fullLogoPath;
-            } else {
-              logo_url = fullLogoPath;
-                console.log(`[JOB ${jobId}] Logo file not found at: ${fullLogoPath}`);
-            }
+          const fullLogoPath = path.join(LOGOS_DIR, logoName);
+          // Check if the logo file actually exists
+          if (fs.existsSync(fullLogoPath)) {
+            logo_url = fullLogoPath;
+          } else {
+            logo_url = fullLogoPath;
+            console.log(`[JOB ${jobId}] Logo file not found at: ${fullLogoPath}`);
+          }
         }
-        
-        
+
+
         // 🟢 NEW LOGIC: Check if font file exists (using default or user-provided)
         let final_font_path = font_path;
         if (!final_font_path) {
-            console.log(`[JOB ${jobId}] Font file not found at: ${font_path}. Text overlay may fail or use a default.`);
+          console.log(`[JOB ${jobId}] Font file not found at: ${font_path}. Text overlay may fail or use a default.`);
         }
         console.log({
-            input_path,  text: text || "",
-             logo_url: logo_url,  position: text_position,
-            font_path: final_font_path, overlay_height_pct
-          });
+          input_path, text: text || "",
+          logo_url: logo_url, position: text_position,
+          font_path: final_font_path, overlay_height_pct
+        });
 
 
         // call Python processor
         const procResp = await fetch("http://127.0.0.1:5001/process", {
-          
+
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             input_path,
             text: text || "",
-             logo_url: logo_url, // you can implement logic to pick a logo served by PHP
+            logo_url: logo_url, // you can implement logic to pick a logo served by PHP
             position: text_position,
             font_path: final_font_path,
             overlay_height_pct
           })
         }).then(r => r.json());
 
-        
+
         if (procResp.error) throw new Error(procResp.error);
         console.log(`Row ${idx + 1}: AFTER Python processor -> ${procResp.output_path}`);
         jobs[jobId].items.push(`Row ${idx + 1}: processed -> ${procResp.output_path}`);

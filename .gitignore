@@ -9,6 +9,7 @@ downloader-app/resources/build/
 downloader-app/resources/uploads/
 
 # Build output
+build/
 app/build/
 downloader-app/dist/
 *.exe

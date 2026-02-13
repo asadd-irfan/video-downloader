@@ -7,10 +7,13 @@ import (
 	"os"
 	"path/filepath"
 	"time"
+	"strings"
+	"syscall"
+	"math/rand"
 	"os/exec" // Import for executing external commands
     
 )
-// const YT_DLP_PATH = "resources/bin/yt-dlp.exe"
+ const YT_DLP_PATH = "resources/bin/yt-dlp.exe"
 type Req struct {
 	URL string `json:"url"`
 }
@@ -39,6 +42,9 @@ func getDownloadsDir() (string, error) {
     
 	return downloadsDir, nil
 }
+func isTikTok(url string) bool {
+    return strings.Contains(url, "tiktok.com") 
+}
 
 // Function to safely execute yt-dlp
 func runYtdlp(url string) (string, error) {
@@ -50,26 +56,40 @@ func runYtdlp(url string) (string, error) {
 
     // Create a temporary file path for yt-dlp to output to
     // Use a unique name
-    tmpName := fmt.Sprintf("video_dl_%d", time.Now().UnixNano())
+    tmpName := fmt.Sprintf("video_dl_%d_%d", time.Now().UnixNano(), rand.Intn(1000000000),)
    // tmpDir := os.TempDir()
     
     // yt-dlp will automatically add the correct extension
     outputPath := filepath.Join(downloadDir, tmpName)
+	var cmd *exec.Cmd
 
-    // Command to execute:
-    // yt-dlp -o <output_path> --force-overwrites --recode-video mp4 <URL>
-    // -o: specifies the output template (important: use %(title)s.%(ext)s to avoid conflicts)
-    // --force-overwrites: overwrite existing files
-    // --recode-video mp4: ensure the output is in mp4 format
-    // -P: Set the download directory (same as tmpDir)
-   cmd := exec.Command("yt-dlp",
-    // cmd := exec.Command(YT_DLP_PATH,
-        "-P", downloadDir, // Set output directory
-        "-o", tmpName + ".%(ext)s", // Output template (it will create e.g. video_dl_123.mp4)
-        "--force-overwrites",
-        "--recode-video", "mov", // Convert to MP4 if necessary
-        url,
-    )
+	if isTikTok(url) {
+		cmd = exec.Command("yt-dlp",
+		// cmd = exec.Command(YT_DLP_PATH,
+		"--cookies", "cookies.txt",
+			"--user-agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
+			"--referer", "https://www.tiktok.com/",
+			"--sleep-requests", "1",
+			"--sleep-interval", "3",
+			"-P", downloadDir,
+			"-o", tmpName + ".%(ext)s",
+			"--force-overwrites",
+			url,
+		)
+	} else {
+		cmd = exec.Command("yt-dlp",
+		// cmd = exec.Command(YT_DLP_PATH,
+			"--cookies", "cookies.txt",
+			"--sleep-requests", "1",
+			"--sleep-interval", "3",
+			"-P", downloadDir,
+			"-o", tmpName + ".%(ext)s",
+			"--force-overwrites",
+			url,
+		)
+	}
+
+	cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true}
 
     fmt.Println("[INFO] Executing yt-dlp command:", cmd.String())
 
@@ -121,51 +141,10 @@ fmt.Println("[INFO] Processing URL with yt-dlp:", req.URL)
     json.NewEncoder(w).Encode(Resp{Path: finalPath})
 }
 
-/*
-	client := http.Client{Timeout: 60 * time.Second}
-
-	// Add User-Agent header
-	httpReq, err := http.NewRequest("GET", req.URL, nil)
-	if err != nil {
-		fmt.Println("[ERROR] Failed to create request:", err)
-		json.NewEncoder(w).Encode(Resp{Err: err.Error()})
-		return
-	}
-	httpReq.Header.Set("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64)")
-
-	resp, err := client.Do(httpReq)
-	if err != nil {
-		fmt.Println("[ERROR] Failed to download:", err)
-		json.NewEncoder(w).Encode(Resp{Err: err.Error()})
-		return
-	}
-	defer resp.Body.Close()
-fmt.Println("[INFO] Response status:", resp.Status)
-fmt.Println("[INFO] Content-Type:", resp.Header.Get("Content-Type"))
-	tmp := filepath.Join(os.TempDir(), fmt.Sprintf("video_%d.mp4", time.Now().UnixNano()))
-	out, err := os.Create(tmp)
-	if err != nil {
-		fmt.Println("[ERROR] Failed to create temp file:", err)
-		json.NewEncoder(w).Encode(Resp{Err: err.Error()})
-		return
-	}
-	defer out.Close()
-
-	fmt.Println("[INFO] Saving downloaded file to:", tmp)
-
-	_, err = io.Copy(out, resp.Body)
-	if err != nil {
-		fmt.Println("[ERROR] Failed to write file:", err)
-		json.NewEncoder(w).Encode(Resp{Err: err.Error()})
-		return
-	}
-
-	fmt.Println("[INFO] Download finished successfully:", tmp)
-	json.NewEncoder(w).Encode(Resp{Path: tmp})
-} */
 
 func main() {
 	fmt.Println("[START] Go downloader starting on port :8081")
+	 rand.Seed(time.Now().UnixNano())
 	http.HandleFunc("/download", downloadHandler)
 	if err := http.ListenAndServe(":8081", nil); err != nil {
 		fmt.Println("[FATAL] Failed to start server:", err)

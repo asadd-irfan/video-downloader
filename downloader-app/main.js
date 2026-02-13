@@ -36,7 +36,7 @@ webPreferences: { nodeIntegration: false, contextIsolation: true }
 // LOAD REACT
 const indexPath =  app.isPackaged 
 ? path.join(process.resourcesPath, 'build', 'index.html') :
- path.join(__dirname, '..', 'app', 'build', 'index.html');  // Dev
+ path.join(__dirname, 'resources', 'build', 'index.html');  // Dev
 console.log('[DEBUG] Loading React from:', indexPath);
 console.log('[DEBUG] Index file exists:', fs.existsSync(indexPath));
 if (fs.existsSync(indexPath)) {

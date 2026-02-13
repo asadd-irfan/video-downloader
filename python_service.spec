@@ -5,7 +5,7 @@ a = Analysis(
     ['app.py'],
     pathex=[],
     binaries=[],
-    datas=[('uploads', 'uploads'), ('downloader-app/resources/uploads/logos', 'downloader-app/resources/uploads/logos'), ('downloader-app/resources/bin/ffmpeg.exe', 'downloader-app/resources/bin')],
+    datas=[('uploads', 'uploads'), ('downloader-app/resources/bin/ffmpeg.exe', 'downloader-app/resources/bin')],
     hiddenimports=[],
     hookspath=[],
     hooksconfig={},
